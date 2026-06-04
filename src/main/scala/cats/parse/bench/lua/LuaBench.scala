@@ -69,9 +69,9 @@ private[lua] abstract class JmhBenchmarks(name: String) {
 //  // Stable instance to warm up
 //  val hotParsley = ParsleyJson.json
 //
-//  @Benchmark
-//  def parsleyParseHot(): JValue =
-//    hotParsley.parse(text).get
+  @Benchmark
+  def parsleyParseHot(): Any =
+    ParsleyLua.parse(text).toOption.get
 }
 
 class LuaLSBench extends JmhBenchmarks("compile.lua")
