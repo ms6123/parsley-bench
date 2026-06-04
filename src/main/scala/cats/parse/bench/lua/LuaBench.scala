@@ -43,12 +43,12 @@ private[lua] abstract class JmhBenchmarks(name: String) {
 //    JsonExample.jexpr.parseOnly(text).option.get
 //  }
 //
-//  @Benchmark
-//  def catsParseParse(): JValue =
-//    Json.parser.parse(text) match {
-//      case Right((_, json)) => json
-//      case Left(e) => sys.error(e.toString)
-//    }
+  @Benchmark
+  def catsParseParse(): Any =
+    cats.parse(text) match {
+      case Right(value) => value
+      case Left(e) => sys.error(e.toString)
+    }
 
   @Benchmark
   def fastparseParse(): Any =
