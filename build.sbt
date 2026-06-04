@@ -11,7 +11,7 @@ lazy val root = project.in(file("."))
     resolvers += Resolver.mavenLocal,
     name := "bench",
     coverageEnabled := false,
-    scalacOptions ++= Seq("-Wconf:cat=unused-nowarn:s", "-java-output-version", "17"),
+    scalacOptions ++= Seq("-Wconf:cat=unused-nowarn:s", "-java-output-version", "17", "-nowarn"),
     libraryDependencies ++=
         Seq(
           catsParse,
