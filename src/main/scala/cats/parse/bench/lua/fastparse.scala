@@ -20,13 +20,16 @@ object fastparse {
   private def kw[$: P](s: String) = P(s ~ !CharIn("a-zA-Z0-9_"))
   private def W[$: P](s: String) = P(s ~ ws)
 
+  private val keywords = Set(
+    "and", "break", "do", "else", "elseif", "end",
+    "false", "for", "function", "goto", "if", "in",
+    "local", "nil", "not", "or", "repeat", "return",
+    "then", "true", "until", "while"
+  )
+
   // Names (identifiers)
   private def name[$: P]: P[String] =
-    P(!kw("and") ~ !kw("break") ~ !kw("do") ~ !kw("else") ~ !kw("elseif") ~ !kw("end") ~
-      !kw("false") ~ !kw("for") ~ !kw("function") ~ !kw("goto") ~ !kw("if") ~ !kw("in") ~
-      !kw("local") ~ !kw("nil") ~ !kw("not") ~ !kw("or") ~ !kw("repeat") ~ !kw("return") ~
-      !kw("then") ~ !kw("true") ~ !kw("until") ~ !kw("while") ~
-      (CharIn("a-zA-Z_") ~ CharsWhileIn("a-zA-Z0-9_", 0)).! ~ ws)
+    P((CharIn("a-zA-Z_") ~ CharsWhileIn("a-zA-Z0-9_", 0)).!.filter(!keywords.contains(_)) ~ ws)
 
   // Numerals
   private def hexNumber[$: P] = P("0" ~ CharIn("xX") ~ CharsWhileIn("0-9a-fA-F_") ~ ("." ~ CharsWhileIn("0-9a-fA-F_")).? ~ (CharIn("pP") ~ CharIn("+\\-").? ~ CharsWhileIn("0-9")).?)
