@@ -2,9 +2,11 @@ package cats.parse.bench.lua
 
 import AST.*
 import parsley.quick.*
+import parsley.state.{Ref, StateCombinators}
 
 object ParsleyLua {
   private def atomicString(s: String): Parsley[String] = atomic(string(s))
+  private def length(p: Parsley[?]): Parsley[Int] = ((offset <~ p) <~> offset).map { case (start, end) => end - start }
 
   // Character classes
   private val digitChar: Parsley[Char] = satisfy(c => '0' <= c && c <= '9')
@@ -17,10 +19,12 @@ object ParsleyLua {
 
   // Whitespace and comments
   private val lineComment: Parsley[Unit] = atomicString("--") *> stringOfMany(c => c != '\n').void
-  private val longBracketOpen: Parsley[String] = atomic(char('[') *> many(char('=')).span <* char('['))
-  private def longBracketClose(level: String): Parsley[Unit] = atomicString("]" + level + "]").void
-  private val longComment: Parsley[Unit] = atomic(string("--") *> longBracketOpen).flatMap { level =>
-    many(notFollowedBy(longBracketClose(level)) *> item).void *> longBracketClose(level)
+  private val longBracketOpen: Parsley[Int] = atomic(char('[') *> length(many(char('='))) <* char('['))
+  private def longBracketClose(level: Ref[Int]): Parsley[Unit] =
+     atomic(char(']') *> length(many(char('='))).zip(level.get).filter(_ == _) *> char(']')).void
+  private val longComment: Parsley[Unit] = atomic(string("--") *> longBracketOpen).fillRef { level =>
+    val closing = longBracketClose(level)
+    many(notFollowedBy(closing) *> item).void *> closing
   }
   private val wsChars: Parsley[Unit] = many(satisfy(c => c == ' ' || c == '\t' || c == '\r' || c == '\n')).void
   private val comment: Parsley[Unit] = longComment | lineComment
@@ -66,8 +70,9 @@ object ParsleyLua {
 
   private val shortString: Parsley[String] = shortStringDouble | shortStringSingle
 
-  private val longString: Parsley[String] = longBracketOpen.flatMap { level =>
-    many(notFollowedBy(longBracketClose(level)) *> item).span <* longBracketClose(level)
+  private val longString: Parsley[String] = longBracketOpen.fillRef { level =>
+    val closing = longBracketClose(level)
+    many(notFollowedBy(closing) *> item).span <* closing
   }
 
   private val literalString: Parsley[String] = (shortString | longString) <* ws
