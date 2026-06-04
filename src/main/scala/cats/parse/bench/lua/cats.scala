@@ -4,6 +4,10 @@ import _root_.cats.parse.{Parser as P, Parser0 as P0}
 import AST.*
 
 object cats {
+  private def repSepNonCommittal[A](element: P[A], sep: P[?]): P[List[A]] =
+    (element ~ (sep *> element).backtrack.rep0).map {
+      case (head, tail) => head :: tail
+    }
 
   // Character classes
   private val alphaChar: P[Char] = P.charIn('a' to 'z') | P.charIn('A' to 'Z')
@@ -186,17 +190,17 @@ object cats {
   private lazy val fieldSep: P[Unit] = W(",") | W(";")
 
   private lazy val field: P[Field] = P.oneOf(List(
-    ((W("[") *> exp <* W("]") <* W("=")) ~ exp).map {
-      case (k, v) => Field.IndexedField(k, v)
-    },
     ((name <* W("=")).backtrack ~ exp).map {
       case (n, v) => Field.NamedField(n, v)
     },
-    exp.map(Field.PositionalField.apply)
+    exp.map(Field.PositionalField.apply),
+    ((W("[") *> exp <* W("]") <* W("=")) ~ exp).map {
+      case (k, v) => Field.IndexedField(k, v)
+    }
   ))
 
   private lazy val fieldList: P[List[Field]] =
-    (field.repSep(fieldSep) <* fieldSep.?).map(_.toList)
+    (repSepNonCommittal(field, fieldSep) <* fieldSep.?).map(_.toList)
 
   private lazy val tableConstructor: P[List[Field]] =
     (W("{") *> fieldList.? <* W("}")).map(_.getOrElse(Nil))
@@ -207,7 +211,7 @@ object cats {
       .map { case (pl, b) => FuncBody(pl, b) }
 
   private lazy val parList: P0[ParList] = P.oneOf0(List(
-    (name.repSep(W(",")) ~ (W(",") ~ W("...")).void.?).map { case (names, varargs) => ParList(names.toList, varargs.isDefined) },
+    (repSepNonCommittal(name, W(",")) ~ (W(",") ~ W("...")).void.?).map { case (names, varargs) => ParList(names, varargs.isDefined) },
     W("...").as(ParList(Nil, true)),
     P.pure(ParList(Nil, false))
   ))

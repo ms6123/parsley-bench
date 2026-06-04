@@ -5,6 +5,11 @@ import parsley.quick.*
 import parsley.state.{Ref, StateCombinators}
 
 object ParsleyLua {
+  private def repSepNonCommittal[A](element: Parsley[A], sep: Parsley[?]): Parsley[List[A]] =
+    (element <~> many(atomic(sep *> element))).map {
+      case (head, tail) => head :: tail
+    }
+
   private def atomicString(s: String): Parsley[String] = atomic(string(s))
   private def length(p: Parsley[?]): Parsley[Int] = ((offset <~ p) <~> offset).map { case (start, end) => end - start }
 
@@ -194,13 +199,13 @@ object ParsleyLua {
   private lazy val fieldSep: Parsley[Unit] = W(",") | W(";")
 
   private lazy val field: Parsley[Field] = choice(
-    ((W("[") *> exp <* W("]") <* W("=")) <~> exp).map {
-      case (k, v) => Field.IndexedField(k, v)
-    },
     (atomic(name <* W("=")) <~> exp).map {
       case (n, v) => Field.NamedField(n, v)
     },
-    exp.map(Field.PositionalField.apply)
+    exp.map(Field.PositionalField.apply),
+    ((W("[") *> exp <* W("]") <* W("=")) <~> exp).map {
+      case (k, v) => Field.IndexedField(k, v)
+    },
   )
 
   private lazy val fieldList: Parsley[List[Field]] =
@@ -215,7 +220,7 @@ object ParsleyLua {
       .map { case (pl, b) => FuncBody(pl, b) }
 
   private lazy val parList: Parsley[ParList] = choice(
-    (sepBy1(name, W(",")) <~> option(W(",") <~> W("...").void)).map { case (names, varargs) => ParList(names, varargs.isDefined) },
+    (repSepNonCommittal(name, W(",")) <~> option(W(",") <~> W("...").void)).map { case (names, varargs) => ParList(names, varargs.isDefined) },
     W("...").as(ParList(Nil, true)),
     pure(ParList(Nil, false))
   )
