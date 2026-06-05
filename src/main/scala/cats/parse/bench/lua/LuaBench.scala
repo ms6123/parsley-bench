@@ -44,23 +44,23 @@ private[lua] abstract class JmhBenchmarks(name: String) {
 //  }
 //
   @Benchmark
-  def catsParseParse(): Any =
+  def catsParseParse(): AST.Chunk =
     cats.parse(text) match {
       case Right(value) => value
       case Left(e) => sys.error(e.toString)
     }
 
   @Benchmark
-  def fastparseParse(): Any =
+  def fastparseParse(): AST.Chunk =
     fastparse.parse(text).toOption.get
 //
 //  @Benchmark
 //  def jawnParse(): JValue =
 //    org.typelevel.jawn.ast.JParser.parseFromString(text).get
 //
-//  @Benchmark
-//  def parboiled2Parse(): JValue =
-//    new JsonParser(text).Json.run().get
+  @Benchmark
+  def parboiled2Parse(): AST.Chunk =
+    parboiled2.parse(text).toOption.get
 //
 //  @Benchmark
 //  def parsleyParseCold(): JValue =
@@ -70,7 +70,7 @@ private[lua] abstract class JmhBenchmarks(name: String) {
 //  val hotParsley = ParsleyJson.json
 //
   @Benchmark
-  def parsleyParseHot(): Any =
+  def parsleyParseHot(): AST.Chunk =
     ParsleyLua.parse(text).toOption.get
 }
 
