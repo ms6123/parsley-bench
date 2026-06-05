@@ -76,4 +76,5 @@ private[lua] abstract class JmhBenchmarks(name: String) {
 
 class LuaLSBench extends JmhBenchmarks("compile.lua")
 class LuaNeoVimBench extends JmhBenchmarks("pickers.lua")
+class LuaWoWBench extends JmhBenchmarks("prototypes.lua")
 //class StackOverflowBench extends JmhBenchmarks("stackoverflow.json")
