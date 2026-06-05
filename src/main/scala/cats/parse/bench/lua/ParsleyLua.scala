@@ -1,6 +1,7 @@
 package cats.parse.bench.lua
 
 import AST.*
+import parsley.expr.{InfixL, InfixN, InfixR, Ops, Prefix, precedence}
 import parsley.quick.*
 import parsley.state.{Ref, StateCombinators}
 
@@ -86,7 +87,7 @@ object ParsleyLua {
   private type Suffix = PrefixExp => PrefixExp
 
   // Mutually recursive parsers using lazy val + P.defer
-  private lazy val exp: Parsley[Exp] = ~orExp
+  private lazy val exp: Parsley[Exp] = ~precedenceExp
   private lazy val prefixExp: Parsley[PrefixExp] = ~prefixExpImpl
   private lazy val block: Parsley[Block] = ~blockImpl
 
@@ -260,99 +261,55 @@ object ParsleyLua {
       suffixes.foldLeft(base) { (pe, s) => s(pe) }
     }
 
-  // Expressions with operator precedence
-  private lazy val orExp: Parsley[Exp] =
-    (andExp <~> many(kw("or") *> ws *> andExp)).map { case (head, tail) =>
-      tail.foldLeft(head)((l, r) => Exp.BinOp(BinaryOp.Or, l, r))
-    }
-
-  private lazy val andExp: Parsley[Exp] =
-    (compExp <~> many(kw("and") *> ws *> compExp)).map { case (head, tail) =>
-      tail.foldLeft(head)((l, r) => Exp.BinOp(BinaryOp.And, l, r))
-    }
-
-  private lazy val compOp: Parsley[BinaryOp] = choice(
-    W("<=").as(BinaryOp.Le),
-    W("<").as(BinaryOp.Lt),
-    W(">=").as(BinaryOp.Ge),
-    W(">").as(BinaryOp.Gt),
-    W("~=").as(BinaryOp.Ne),
-    W("==").as(BinaryOp.Eq),
+  private lazy val precedenceExp: Parsley[Exp] = precedence(atomExp)(
+    Ops(InfixR)(W("^").as(Exp.BinOp(BinaryOp.Pow, _, _))),
+    Ops(Prefix)(
+      atomic((char('-') <* notFollowedBy(char('-'))) <* ws).as(Exp.UnOp(UnaryOp.Neg, _)),
+      (kw("not") *> ws).as(Exp.UnOp(UnaryOp.Not, _)),
+      W("#").as(Exp.UnOp(UnaryOp.Len, _)),
+      (atomic(char('~') <* notFollowedBy(char('='))) *> ws).as(Exp.UnOp(UnaryOp.BNot, _)),
+    ),
+    Ops(InfixL)(
+      W("//").as(Exp.BinOp(BinaryOp.IDiv, _, _)),
+      W("/").as(Exp.BinOp(BinaryOp.Div, _, _)),
+      W("*").as(Exp.BinOp(BinaryOp.Mul, _, _)),
+      W("%").as(Exp.BinOp(BinaryOp.Mod, _, _)),
+    ),
+    Ops(InfixL)(
+      W("+").as(Exp.BinOp(BinaryOp.Add, _, _)),
+      (atomic(char('-') <* notFollowedBy(char('-'))) <* ws).as(Exp.BinOp(BinaryOp.Sub, _, _)),
+    ),
+    Ops(InfixR)(
+      W("..").as(Exp.BinOp(BinaryOp.Concat, _, _)),
+    ),
+    Ops(InfixL)(
+      W("<<").as(Exp.BinOp(BinaryOp.Shl, _, _)),
+      W(">>").as(Exp.BinOp(BinaryOp.Shr, _, _)),
+    ),
+    Ops(InfixL)(
+      W("&").as(Exp.BinOp(BinaryOp.BAnd, _, _)),
+    ),
+    Ops(InfixL)(
+      (atomic(char('~') <* notFollowedBy(char('='))) <* ws).as(Exp.BinOp(BinaryOp.BXor, _, _)),
+    ),
+    Ops(InfixL)(
+      W("|").as(Exp.BinOp(BinaryOp.BOr, _, _)),
+    ),
+    Ops(InfixN)(
+      W("<=").as(Exp.BinOp(BinaryOp.Le, _, _)),
+      W("<").as(Exp.BinOp(BinaryOp.Lt, _, _)),
+      W(">=").as(Exp.BinOp(BinaryOp.Ge, _, _)),
+      W(">").as(Exp.BinOp(BinaryOp.Gt, _, _)),
+      W("~=").as(Exp.BinOp(BinaryOp.Ne, _, _)),
+      W("==").as(Exp.BinOp(BinaryOp.Eq, _, _)),
+    ),
+    Ops(InfixL)(
+      (kw("and") *> ws).as(Exp.BinOp(BinaryOp.And, _, _)),
+    ),
+    Ops(InfixL)(
+      (kw("or") *> ws).as(Exp.BinOp(BinaryOp.Or, _, _)),
+    ),
   )
-
-  private lazy val compExp: Parsley[Exp] =
-    (borExp <~> many(compOp <~> borExp)).map { case (head, tail) =>
-      tail.foldLeft(head) { case (l, (op, r)) => Exp.BinOp(op, l, r) }
-    }
-
-  private lazy val borExp: Parsley[Exp] =
-    (bxorExp <~> many(W("|") *> bxorExp)).map { case (head, tail) =>
-      tail.foldLeft(head)((l, r) => Exp.BinOp(BinaryOp.BOr, l, r))
-    }
-
-  private lazy val bxorExp: Parsley[Exp] =
-    (bandExp <~> many((atomic(char('~') <* notFollowedBy(char('='))) <* ws) *> bandExp)).map { case (head, tail) =>
-      tail.foldLeft(head)((l, r) => Exp.BinOp(BinaryOp.BXor, l, r))
-    }
-
-  private lazy val bandExp: Parsley[Exp] =
-    (shiftExp <~> many(W("&") *> shiftExp)).map { case (head, tail) =>
-      tail.foldLeft(head)((l, r) => Exp.BinOp(BinaryOp.BAnd, l, r))
-    }
-
-  private lazy val shiftOp: Parsley[BinaryOp] = choice(
-    W("<<").as(BinaryOp.Shl),
-    W(">>").as(BinaryOp.Shr)
-  )
-
-  private lazy val shiftExp: Parsley[Exp] =
-    (concatExp <~> many(shiftOp <~> concatExp)).map { case (head, tail) =>
-      tail.foldLeft(head) { case (l, (op, r)) => Exp.BinOp(op, l, r) }
-    }
-
-  // Right-associative concat
-  private lazy val concatExp: Parsley[Exp] =
-    (addExp <~> option(W("..") *> ~concatExp)).map {
-      case (left, Some(right)) => Exp.BinOp(BinaryOp.Concat, left, right)
-      case (left, None) => left
-    }
-
-  private lazy val addOp: Parsley[BinaryOp] = choice(
-    W("+").as(BinaryOp.Add),
-    (atomic(char('-') <* notFollowedBy(char('-'))) <* ws).as(BinaryOp.Sub)
-  )
-
-  private lazy val addExp: Parsley[Exp] =
-    (mulExp <~> many(addOp <~> mulExp)).map { case (head, tail) =>
-      tail.foldLeft(head) { case (l, (op, r)) => Exp.BinOp(op, l, r) }
-    }
-
-  private lazy val mulOp: Parsley[BinaryOp] = choice(
-    W("//").as(BinaryOp.IDiv),
-    W("/").as(BinaryOp.Div),
-    W("*").as(BinaryOp.Mul),
-    W("%").as(BinaryOp.Mod),
-  )
-
-  private lazy val mulExp: Parsley[Exp] =
-    (unaryExp <~> many(mulOp <~> unaryExp)).map { case (head, tail) =>
-      tail.foldLeft(head) { case (l, (op, r)) => Exp.BinOp(op, l, r) }
-    }
-
-  private lazy val unaryExp: Parsley[Exp] = choice(
-    (atomic((char('-') <* notFollowedBy(char('-'))) <* ws) *> ~unaryExp).map(e => Exp.UnOp(UnaryOp.Neg, e)),
-    (kw("not") *> ws *> ~unaryExp).map(e => Exp.UnOp(UnaryOp.Not, e)),
-    (W("#") *> ~unaryExp).map(e => Exp.UnOp(UnaryOp.Len, e)),
-    (atomic(char('~') <* notFollowedBy(char('='))) *> ws *> ~unaryExp).map(e => Exp.UnOp(UnaryOp.BNot, e)),
-    powExp
-  )
-
-  // Right-associative power
-  private lazy val powExp: Parsley[Exp] =
-    (atomExp <~> option(W("^") *> ~unaryExp)).map {
-      case (left, Some(right)) => Exp.BinOp(BinaryOp.Pow, left, right)
-      case (left, None) => left
-    }
 
   private lazy val atomExp: Parsley[Exp] = choice(
     (kw("nil") *> ws.as(Exp.NilLit)),

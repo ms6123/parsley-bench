@@ -10,7 +10,7 @@ val fileNames = List(
 @main def testLuaParser(): Unit = {
   val texts = fileNames.map(fileName => scala.io.Source.fromFile(s"/Users/llama/Documents/Imperial/Year3/FYP/benchmarks/src/main/resources/$fileName").mkString)
   for ((fileName, text) <- fileNames.zip(texts)) {
-    val result = cats.parse(text)
+    val result = ParsleyLua.parse(text)
     result match {
       case Right(ast) => println(s"$fileName: SUCCESS (parsed ${text.length} chars)")
       case Left(err) => println(s"$fileName: FAILED: ${err.toString.take(300)}")
@@ -19,7 +19,9 @@ val fileNames = List(
     println(s"Results match: ${fpResult == result}")
   }
 
-  for (text <- texts) {
-    ParsleyLua.parse(text).toOption.get
+  while (true) {
+    for (text <- texts) {
+      ParsleyLua.parse(text).toOption.get
+    }
   }
 }
