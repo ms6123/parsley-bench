@@ -4,8 +4,43 @@ import AST.*
 import parsley.expr.{InfixL, InfixN, InfixR, Ops, Prefix, precedence}
 import parsley.quick.*
 import parsley.state.{Ref, StateCombinators}
+import parsley.token.{Basic, Lexer}
+import parsley.token.descriptions.{BreakCharDesc, ExponentDesc, LexicalDesc, NameDesc, NumericDesc, PlusSignPresence, SpaceDesc, SymbolDesc}
 
 object ParsleyLua {
+  private def alphaChar(c: Char): Boolean = 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
+  private def digitChar(c: Char): Boolean = '0' <= c && c <= '9'
+  private def identStartChar(c: Char): Boolean = alphaChar(c) || c == '_'
+
+  private val lexer = Lexer(LexicalDesc.plain.copy(
+    nameDesc = NameDesc.plain.copy(
+      identifierStart = Basic(identStartChar),
+      identifierLetter = Basic(it => identStartChar(it) || digitChar(it)),
+    ),
+    symbolDesc = SymbolDesc.plain.copy(
+      hardKeywords = Set(
+        "and", "break", "do", "else", "elseif", "end",
+        "false", "for", "function", "goto", "if", "in",
+        "local", "nil", "not", "or", "repeat", "return",
+        "then", "true", "until", "while",
+      ),
+      hardOperators = Set(
+        "+", "-", "*", "/", "//", "%", "^", "#",
+        "&", "~", "|", "<<", ">>",
+        "..", "...",
+        "==", "~=", "<=", ">=", "<", ">",
+        "=",
+        "(", ")", "{", "}", "[", "]",
+        "::",
+        ";", ":", ",", ".",
+        "--",
+      ),
+    ),
+    spaceDesc = SpaceDesc.plain.copy(
+      space = Basic(it => it == ' ' || it == '\t' || it == '\r' || it == '\n'),
+    ),
+  ))
+
   private def repSepNonCommittal[A](element: Parsley[A], sep: Parsley[?]): Parsley[List[A]] =
     (element <~> many(atomic(sep *> element))).map {
       case (head, tail) => head :: tail
@@ -17,8 +52,6 @@ object ParsleyLua {
   // Character classes
   private val digitChar: Parsley[Char] = satisfy(c => '0' <= c && c <= '9')
   private val hexDigitChar: Parsley[Char] = satisfy(c => '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F')
-  private val identStartChar: Parsley[Char] = satisfy(c => 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || c == '_')
-  private val identContChar: Parsley[Char] = identStartChar | digitChar
   private val decimalExpLead: Parsley[Char] = satisfy(c => c == 'e' || c == 'E')
   private val hexExpLead: Parsley[Char] = satisfy(c => c == 'p' || c == 'P')
   private val sign: Parsley[Char] = satisfy(c => c == '+' || c == '-')
@@ -32,23 +65,15 @@ object ParsleyLua {
     val closing = longBracketClose(level)
     many(notFollowedBy(closing) *> item).void *> closing
   }
-  private val wsChars: Parsley[Unit] = many(satisfy(c => c == ' ' || c == '\t' || c == '\r' || c == '\n')).void
+  private val wsChars: Parsley[Unit] = lexer.space.whiteSpace
   private val comment: Parsley[Unit] = longComment | lineComment
   private val ws: Parsley[Unit] = (wsChars *> many(comment *> wsChars)).void
 
-  private val keywords: Set[String] = Set(
-    "and", "break", "do", "else", "elseif", "end",
-    "false", "for", "function", "goto", "if", "in",
-    "local", "nil", "not", "or", "repeat", "return",
-    "then", "true", "until", "while"
-  )
-
-  private def kw(s: String): Parsley[Unit] = atomic(string(s) <* notFollowedBy(identContChar)).void
-  private def W(s: String): Parsley[Unit] = (atomicString(s) <* ws).void
+  private def kw(s: String): Parsley[Unit] = lexer.nonlexeme.symbol(s)
+  private def W(s: String): Parsley[Unit] = lexer.nonlexeme.symbol(s) <* ws
 
   // Names (identifiers)
-  private val name: Parsley[String] =
-    atomic((identStartChar <~> many(identContChar)).span.filter(!keywords.contains(_)) <* ws)
+  private val name: Parsley[String] = lexer.nonlexeme.names.identifier <* ws
 
   // Numerals
   private val hexNumber: Parsley[Unit] = (
@@ -239,7 +264,7 @@ object ParsleyLua {
 
   private lazy val suffix: Parsley[Suffix] = choice(
     // Method call: ':' Name args
-    (atomic(char(':') *> notFollowedBy(char(':'))) *> ws *> name <~> args).map { case (m, a) =>
+    (W(":") *> name <~> args).map { case (m, a) =>
       (pe: PrefixExp) => PrefixExp.FunctionCallPE(FunctionCall.MethodCall(pe, m, a))
     },
     // Function call: args
@@ -251,7 +276,7 @@ object ParsleyLua {
       (pe: PrefixExp) => PrefixExp.VarPE(Var.IndexVar(pe, idx))
     },
     // Field access: '.' Name
-    (atomic(char('.') *> notFollowedBy(char('.'))) *> ws *> name).map { n =>
+    (W(".") *> name).map { n =>
       (pe: PrefixExp) => PrefixExp.VarPE(Var.FieldVar(pe, n))
     }
   )
@@ -264,10 +289,10 @@ object ParsleyLua {
   private lazy val precedenceExp: Parsley[Exp] = precedence(atomExp)(
     Ops(InfixR)(W("^").as(Exp.BinOp(BinaryOp.Pow, _, _))),
     Ops(Prefix)(
-      atomic((char('-') <* notFollowedBy(char('-'))) <* ws).as(Exp.UnOp(UnaryOp.Neg, _)),
+      W("-").as(Exp.UnOp(UnaryOp.Neg, _)),
       (kw("not") *> ws).as(Exp.UnOp(UnaryOp.Not, _)),
       W("#").as(Exp.UnOp(UnaryOp.Len, _)),
-      (atomic(char('~') <* notFollowedBy(char('='))) *> ws).as(Exp.UnOp(UnaryOp.BNot, _)),
+      W("~").as(Exp.UnOp(UnaryOp.BNot, _)),
     ),
     Ops(InfixL)(
       W("//").as(Exp.BinOp(BinaryOp.IDiv, _, _)),
@@ -277,7 +302,7 @@ object ParsleyLua {
     ),
     Ops(InfixL)(
       W("+").as(Exp.BinOp(BinaryOp.Add, _, _)),
-      (atomic(char('-') <* notFollowedBy(char('-'))) <* ws).as(Exp.BinOp(BinaryOp.Sub, _, _)),
+      W("-").as(Exp.BinOp(BinaryOp.Sub, _, _)),
     ),
     Ops(InfixR)(
       W("..").as(Exp.BinOp(BinaryOp.Concat, _, _)),
@@ -290,7 +315,7 @@ object ParsleyLua {
       W("&").as(Exp.BinOp(BinaryOp.BAnd, _, _)),
     ),
     Ops(InfixL)(
-      (atomic(char('~') <* notFollowedBy(char('='))) <* ws).as(Exp.BinOp(BinaryOp.BXor, _, _)),
+      W("~").as(Exp.BinOp(BinaryOp.BXor, _, _)),
     ),
     Ops(InfixL)(
       W("|").as(Exp.BinOp(BinaryOp.BOr, _, _)),
