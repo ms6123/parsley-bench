@@ -69,14 +69,6 @@ private[json] object ParsleyJson {
     val lexer = new Lexer(jsontoks)
     val tok = lexer.lexeme
 
-    // NEW
-    val sign = satisfy(it => it == '-' || it == '+')
-    val digits = stringOfSome(satisfy(it => '0' <= it && it <= '9'))
-    val exponent = (tok(satisfy(it => it == 'e' || it == 'E')) ~> tok(optional(sign)) ~> digits).span
-    val fractional = ('.' ~> digits).span
-    val integral = "0" <|> (satisfy(it => '1' <= it && it <= '9') ~> optional(digits)).span
-    val number = (tok(optional(sign)) ~> tok(integral) ~> tok(optional(fractional)) ~> tok(optional(exponent))).span.map(_.toDouble)
-
     lazy val obj: Parsley[JValue] = tok.braces(
       tok.commaSep(tok.string.fullUtf16 <~> tok.symbol(':') *> value)).map(pairs => JObject.fromSeq(pairs)
     )
@@ -88,7 +80,7 @@ private[json] object ParsleyJson {
           <|> tok.symbol("false") *> Parsley.pure(JFalse)
           <|> tok.symbol("null") *> Parsley.pure(JNull)
           <|> array
-          <|> number.map(JNum.apply)
+          <|> tok.signedCombined.number.span.map(JNum.apply)
           <|> obj)
 
     lexer.space.whiteSpace *> (obj <|> array) <* eof
