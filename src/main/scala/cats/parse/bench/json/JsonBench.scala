@@ -21,9 +21,10 @@
 
 package cats.parse.bench.json
 
-//import cats.parse.bench.json.{JmhBenchmarks, json, parboiled2, parsley, self}
+import cats.parse.bench.utils.toEither
 import fastparse.Parsed
 import org.openjdk.jmh.annotations.*
+import org.parboiled2.ParseError
 import org.typelevel.jawn.ast.JValue
 
 import java.util.concurrent.TimeUnit
@@ -33,6 +34,9 @@ import scala.io.Source
 @State(Scope.Benchmark)
 @BenchmarkMode(Array(Mode.AverageTime))
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
+@Fork(3)
+@Warmup(iterations = 5, time = 3)
+@Measurement(iterations = 10, time = 3)
 private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) {
   val text: String =
     Source.fromResource(name, getClass.getClassLoader).getLines().mkString("\n")
@@ -46,35 +50,39 @@ private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean)
 
   @Benchmark
   def catsParseParse(): Any =
-    pickEither(Json.parser.parse(text))
+    pickEither(Json.parser.parse(text).left.map(_.toString()).map(_._2))
 
   @Benchmark
   def fastparseParse(): Any =
-    pickEither(_root_.fastparse.parse(text, JsonParse.jsonExpr(using _)) match {
-      case Parsed.Success(value, index) => Right(value)
-      case failure: Parsed.Failure => Left(failure)
+    pickEither(_root_.fastparse.parse(text, JsonParse.jsonExpr(using _)).toEither)
+
+//  @Benchmark
+//  def jawnParse(): Any =
+//    pickEither(org.typelevel.jawn.ast.JParser.parseFromString(text).toEither)
+
+  @Benchmark
+  def parboiled2Parse(): Any = {
+    val parser = new JsonParser(text)
+    pickEither(parser.Json.run() match {
+      case scala.util.Success(ast) => Right(ast)
+      case scala.util.Failure(e: ParseError) => Left(parser.formatError(e))
+      case scala.util.Failure(e) => Left(e.getMessage)
     })
+  }
 
-  @Benchmark
-  def jawnParse(): Any =
-    pickEither(org.typelevel.jawn.ast.JParser.parseFromString(text).toEither)
-
-  @Benchmark
-  def parboiled2Parse(): Any =
-    pickEither(new JsonParser(text).Json.run().toEither)
-
-  @Benchmark
-  def parsleyParseCold(): Any =
-    pickEither(ParsleyJson.json.parse(text).toEither)
+  //  @Benchmark
+//  def parsleyParseCold(): Any =
+//    pickEither(ParsleyJson.json.parse(text).toEither)
 
   // Stable instance to warm up
   val hotParsley = ParsleyJson.json
 
-  @Benchmark
+//  @Benchmark
   def parsleyParseHot(): Any =
     pickEither(hotParsley.parse(text).toEither)
 
-  private def pickEither(either: Either[?, ?]): Any = if (shouldSucceed) either.toOption.get else either.swap.toOption.get
+  private def pickEither(either: Either[String, JValue]): Any = 
+    if (shouldSucceed) either.toOption.get else either.swap.toOption.get
 }
 
 class BarBench extends JmhBenchmarks("bar.json", true)
@@ -82,5 +90,5 @@ class Qux2Bench extends JmhBenchmarks("qux2.json", true)
 class Bla25Bench extends JmhBenchmarks("bla25.json", true)
 class CountriesBench extends JmhBenchmarks("countries.geo.json", true)
 class Ugh10kBench extends JmhBenchmarks("ugh10k.json", true)
-class Ugh10kErrorBench extends JmhBenchmarks("ugh10kerror.json", false)
+class Ugh10kErrorBench extends JmhBenchmarks("ugh10k_error.json", false)
 //class StackOverflowBench extends JmhBenchmarks("stackoverflow.json")

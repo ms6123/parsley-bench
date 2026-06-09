@@ -361,7 +361,7 @@ object cats {
   private lazy val chunk: P0[Chunk] = (ws *> block <* P.end).map(Chunk.apply)
 
   // Public parse method
-  def parse(input: String): Either[P.Error, Chunk] = {
-    chunk.parseAll(input)
+  def parse(input: String): Either[String, Chunk] = {
+    chunk.parseAll(input).left.map(_.toString())
   }
 }

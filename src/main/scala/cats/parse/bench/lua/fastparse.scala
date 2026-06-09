@@ -357,7 +357,7 @@ object fastparse {
   def parse(input: String): Either[String, Chunk] = {
     _root_.fastparse.parse(input, chunk(using _)) match {
       case Parsed.Success(value, _) => Right(value)
-      case f: Parsed.Failure => Left(f.msg)
+      case f: Parsed.Failure => Left(f.trace().aggregateMsg)
     }
   }
 }
