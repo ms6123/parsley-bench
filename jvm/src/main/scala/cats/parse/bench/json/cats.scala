@@ -22,7 +22,6 @@
 package cats.parse.bench.json
 
 import cats.parse.{Numbers, strings, Parser as P, Parser0 as P0}
-import org.typelevel.jawn.ast.*
 
 /* Based on https://github.com/johnynek/bosatsu/blob/7f4b75356c207b0e0eb2ab7d39f646e04b4004ca/core/src/main/scala/org/bykn/bosatsu/Json.scala */
 private[json] object Json {
@@ -34,10 +33,10 @@ private[json] object Json {
     */
   val parser: P[JValue] = P.recursive[JValue] { recurse =>
     val pnull = P.string("null").as(JNull)
-    val bool = P.string("true").as(JBool.True).orElse(P.string("false").as(JBool.False))
+    val bool = P.string("true").as(JTrue).orElse(P.string("false").as(JFalse))
     val justStr = strings.Json.delimited.parser
     val str = justStr.map(JString(_))
-    val num = Numbers.jsonNumber.map(JNum(_))
+    val num = Numbers.jsonNumber.map((it: String) => JNum(it.toDouble))
 
     val listSep: P[Unit] =
       P.char(',').soft.surroundedBy(whitespaces0).void
@@ -47,14 +46,14 @@ private[json] object Json {
 
     val list = rep0(recurse).with1
       .between(P.char('['), P.char(']'))
-      .map { vs => JArray.fromSeq(vs) }
+      .map { vs => JArray(vs) }
 
     val kv: P[(String, JValue)] =
       justStr ~ (P.char(':').surroundedBy(whitespaces0) *> recurse)
 
     val obj = rep0(kv).with1
       .between(P.char('{'), P.char('}'))
-      .map { vs => JObject.fromSeq(vs) }
+      .map { vs => JObject(vs) }
 
     P.oneOf(str :: num :: list :: obj :: bool :: pnull :: Nil)
   }

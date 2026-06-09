@@ -22,7 +22,6 @@
 package cats.parse.bench.lua
 
 import org.openjdk.jmh.annotations.*
-import org.typelevel.jawn.ast.JValue
 
 import java.util.concurrent.TimeUnit
 import scala.io.Source

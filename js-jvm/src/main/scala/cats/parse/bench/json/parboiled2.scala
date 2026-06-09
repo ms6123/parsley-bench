@@ -23,13 +23,12 @@
 package cats.parse.bench.json
 
 import org.parboiled2.*
-import org.typelevel.jawn.ast.*
 
 import scala.annotation.switch
 
 /** This is a feature-complete JSON parser implementation that almost directly models the JSON
-  * grammar presented at http://www.json.org as a parboiled2 PEG parser.
-  */
+ * grammar presented at http://www.json.org as a parboiled2 PEG parser.
+ */
 private[json] class JsonParser(val input: ParserInput) extends Parser with StringBuilding {
   import CharPredicate.{Digit, Digit19, HexDigit}
   import JsonParser.*
@@ -40,8 +39,8 @@ private[json] class JsonParser(val input: ParserInput) extends Parser with Strin
   def JsonObject: Rule1[JObject] =
     rule {
       ws('{') ~ zeroOrMore(Pair).separatedBy(ws(',')) ~ ws('}') ~> (
-        (fields: Seq[(String, JValue)]) => JObject.fromSeq(fields)
-      )
+          (fields: Seq[(String, JValue)]) => JObject(fields)
+          )
     }
 
   def Pair = rule(JsonStringUnwrapped ~ ws(':') ~ Value ~> ((_, _)))
@@ -69,10 +68,10 @@ private[json] class JsonParser(val input: ParserInput) extends Parser with Strin
 
   def JsonStringUnwrapped = rule('"' ~ clearSB() ~ Characters ~ ws('"') ~ push(sb.toString))
 
-  def JsonNumber = rule(capture(Integer ~ optional(Frac) ~ optional(Exp)) ~> (JNum(_)) ~ WhiteSpace)
+  def JsonNumber = rule(capture(Integer ~ optional(Frac) ~ optional(Exp)) ~> ((it: String) => JNum(it.toDouble)) ~ WhiteSpace)
 
   def JsonArray = rule(
-    ws('[') ~ zeroOrMore(Value).separatedBy(ws(',')) ~ ws(']') ~> (JArray.fromSeq(_))
+    ws('[') ~ zeroOrMore(Value).separatedBy(ws(',')) ~ ws(']') ~> (JArray(_))
   )
 
   def Characters = rule(zeroOrMore(NormalChar | '\\' ~ EscapedChar))
@@ -82,12 +81,12 @@ private[json] class JsonParser(val input: ParserInput) extends Parser with Strin
   def EscapedChar =
     rule(
       QuoteSlashBackSlash ~ appendSB()
-        | 'b' ~ appendSB('\b')
-        | 'f' ~ appendSB('\f')
-        | 'n' ~ appendSB('\n')
-        | 'r' ~ appendSB('\r')
-        | 't' ~ appendSB('\t')
-        | Unicode ~> { code => sb.append(code.asInstanceOf[Char]); () }
+          | 'b' ~ appendSB('\b')
+          | 'f' ~ appendSB('\f')
+          | 'n' ~ appendSB('\n')
+          | 'r' ~ appendSB('\r')
+          | 't' ~ appendSB('\t')
+          | Unicode ~> { code => sb.append(code.asInstanceOf[Char]); () }
     )
 
   def Unicode = rule(

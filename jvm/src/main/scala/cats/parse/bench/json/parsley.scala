@@ -22,7 +22,6 @@
 /* Based on https://github.com/J-mie6/Parsley/blob/e5947782ee007ee9e5fc37eb9a668055e93c7f62/src/parsley/Benchmark.scala */
 package cats.parse.bench.json
 
-import org.typelevel.jawn.ast.*
 import parsley.Parsley
 import parsley.Parsley.*
 import parsley.quick.{optional, satisfy, stringOfSome}
@@ -70,17 +69,17 @@ private[json] object ParsleyJson {
     val tok = lexer.lexeme
 
     lazy val obj: Parsley[JValue] = tok.braces(
-      tok.commaSep(tok.string.fullUtf16 <~> tok.symbol(':') *> value)).map(pairs => JObject.fromSeq(pairs)
+      tok.commaSep(tok.string.fullUtf16 <~> tok.symbol(':') *> value)).map(pairs => JObject(pairs)
     )
     lazy val array: Parsley[JValue] =
-      tok.brackets(tok.commaSep(value)).map(list => JArray.fromSeq(list))
+      tok.brackets(tok.commaSep(value)).map(list => JArray(list))
     lazy val value: Parsley[JValue] =
       (tok.string.fullUtf16.map(JString.apply)
           <|> tok.symbol("true") *> Parsley.pure(JTrue)
           <|> tok.symbol("false") *> Parsley.pure(JFalse)
           <|> tok.symbol("null") *> Parsley.pure(JNull)
           <|> array
-          <|> tok.signedCombined.number.span.map(JNum.apply)
+          <|> tok.signedCombined.number.span.map((it: String) => JNum(it.toDouble))
           <|> obj)
 
     lexer.space.whiteSpace *> (obj <|> array) <* eof

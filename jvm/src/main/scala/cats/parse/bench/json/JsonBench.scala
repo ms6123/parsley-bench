@@ -25,7 +25,6 @@ import cats.parse.bench.utils.toEither
 import fastparse.Parsed
 import org.openjdk.jmh.annotations.*
 import org.parboiled2.ParseError
-import org.typelevel.jawn.ast.JValue
 
 import java.util.concurrent.TimeUnit
 import scala.io.Source
@@ -40,13 +39,6 @@ import scala.io.Source
 private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) {
   val text: String =
     Source.fromResource(name, getClass.getClassLoader).getLines().mkString("\n")
-
-  // @Benchmark too slow
-  def attoParse(): JValue = {
-    import _root_.atto.*
-    import Atto.*
-    JsonExample.jexpr.parseOnly(text).option.get
-  }
 
   @Benchmark
   def catsParseParse(): Any =

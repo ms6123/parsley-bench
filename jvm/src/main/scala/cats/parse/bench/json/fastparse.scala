@@ -24,7 +24,6 @@ package cats.parse.bench.json
 
 import _root_.fastparse.*
 import fastparse.NoWhitespace.*
-import org.typelevel.jawn.ast.*
 
 private[json] object JsonParse {
   def stringChars(c: Char) = c != '\"' && c != '\\'
@@ -51,12 +50,12 @@ private[json] object JsonParse {
     P(space ~ "\"" ~/ (strChars | escape).rep.! ~ "\"").map(JString.apply)
 
   def array[$: P] =
-    P("[" ~/ jsonExpr.rep(sep = ","./) ~ space ~ "]").map(JArray.fromSeq)
+    P("[" ~/ jsonExpr.rep(sep = ","./) ~ space ~ "]").map(JArray.apply)
 
-  def pair[$: P] = P(string.map(_.asString) ~/ ":" ~/ jsonExpr)
+  def pair[$: P] = P(string.map(_.value) ~/ ":" ~/ jsonExpr)
 
   def obj[$: P] =
-    P("{" ~/ pair.rep(sep = ","./) ~ space ~ "}").map(JObject.fromSeq)
+    P("{" ~/ pair.rep(sep = ","./) ~ space ~ "}").map(JObject.apply)
 
   def jsonExpr[$: P]: P[JValue] = P(
     space ~ (obj | array | string | `true` | `false` | `null` | number) ~ space

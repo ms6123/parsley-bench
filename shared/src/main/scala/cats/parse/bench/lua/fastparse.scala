@@ -4,7 +4,6 @@ import _root_.fastparse.*
 import _root_.fastparse.NoWhitespace.*
 import AST.*
 
-import scala.io.Source
 
 object fastparse {
 
