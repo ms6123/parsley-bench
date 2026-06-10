@@ -20,7 +20,11 @@ lazy val bench = crossProject(JVMPlatform, JSPlatform, NativePlatform)
           catsParse.value,
           fastParse.value,
           parsley.value,
-        )
+        ),
+    Compile / sourceGenerators ++= Seq(
+      Tasks.customSourceGenerator("lua", "prototypes.lua").taskValue,
+      Tasks.customSourceGenerator("json", "ugh10k.json").taskValue,
+    ),
   )
   .jvmSettings(
     scalacOptions ++= Seq("-java-output-version", "17"),
@@ -34,7 +38,13 @@ lazy val bench = crossProject(JVMPlatform, JSPlatform, NativePlatform)
   .jsSettings(
     libraryDependencies += parboiled.value,
     jsJvmSettings,
+    scalaJSUseMainModuleInitializer := true,
+    scalaJSStage := FullOptStage,
   )
+
+bench.native / nativeConfig ~= {
+  _.withMode(scala.scalanative.build.Mode.release)
+}
 
 lazy val root = project.in(file("root-project"))
   .enablePlugins(NoPublishPlugin)

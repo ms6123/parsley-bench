@@ -7,7 +7,7 @@ val fileNames = List(
   "prototypes.lua",
 )
 
-@main def testLuaParser(): Unit = {
+/*@main */def testLuaParser(): Unit = {
   val texts = fileNames.map(fileName => scala.io.Source.fromFile(s"/Users/llama/Documents/Imperial/Year3/FYP/benchmarks/src/main/resources/$fileName").mkString)
   for ((fileName, text) <- fileNames.zip(texts)) {
     val result = ParsleyLua.parse(text)

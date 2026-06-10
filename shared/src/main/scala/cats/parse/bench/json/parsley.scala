@@ -31,7 +31,7 @@ import parsley.token.{Basic, Lexer}
 
 import scala.io.Source
 
-private[json] object ParsleyJson {
+object ParsleyJson {
 
   def json: Parsley[JValue] = {
     val jsontoks = LexicalDesc(
@@ -83,30 +83,5 @@ private[json] object ParsleyJson {
           <|> obj)
 
     lexer.space.whiteSpace *> (obj <|> array) <* eof
-  }
-}
-
-private[json] object Main {
-  private val files = Seq(
-    "bar.json",
-    "qux2.json",
-    "bla25.json",
-    "countries.geo.json",
-    "ugh10k.json",
-  ).map(Source.fromResource(_, getClass.getClassLoader).getLines().mkString("\n"))
-
-  var fakeBlackHole: AnyRef = new AnyRef()
-
-  def main(args: Array[String]): Unit = {
-    val parser = ParsleyJson.json
-    var i = 0
-    while (i < 400_000) {
-      val it = files.iterator
-      while (it.hasNext) {
-        fakeBlackHole = parser.parse(it.next()).get
-      }
-      i += 1
-    }
-    println()
   }
 }

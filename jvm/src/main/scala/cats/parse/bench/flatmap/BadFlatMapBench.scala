@@ -71,7 +71,7 @@ object BadFlatMapBench {
   }
 }
 
-@main
+/*@main*/
 def main(): Unit = {
   while (true) {
     new BadFlatMapBench().catsParseParse()
