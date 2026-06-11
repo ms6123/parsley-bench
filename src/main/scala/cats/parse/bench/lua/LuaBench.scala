@@ -30,8 +30,8 @@ import scala.io.Source
 /* Based on https://github.com/typelevel/jawn/blob/v1.0.0/benchmark/src/main/scala/jawn/JmhBenchmarks.scala */
 @State(Scope.Benchmark)
 @BenchmarkMode(Array(Mode.AverageTime))
-@OutputTimeUnit(TimeUnit.MILLISECONDS)
-@Fork(3)
+@OutputTimeUnit(TimeUnit.MICROSECONDS)
+@Fork(2)
 @Warmup(iterations = 5, time = 3)
 @Measurement(iterations = 10, time = 3)
 private[lua] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) {
@@ -68,7 +68,7 @@ private[lua] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) 
 //  // Stable instance to warm up
 //  val hotParsley = ParsleyJson.json
 //
-//  @Benchmark
+  @Benchmark
   def parsleyParseHot(): Any =
     pickEither(ParsleyLua.parse(text))
 
@@ -78,6 +78,7 @@ private[lua] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) 
 
 class LuaLSBench extends JmhBenchmarks("compile.lua", true)
 class LuaNeoVimBench extends JmhBenchmarks("pickers.lua", true)
+class LuaSimpleBench extends JmhBenchmarks("simple.lua", true)
 class LuaWoWBench extends JmhBenchmarks("prototypes.lua", true)
 class LuaWoWErrorBench extends JmhBenchmarks("prototypes_error.lua", false)
 //class StackOverflowBench extends JmhBenchmarks("stackoverflow.json")

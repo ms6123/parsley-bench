@@ -20,7 +20,8 @@ lazy val root = project.in(file("."))
           parsleyCats,
           jawnAst.value,
           parboiled,
-          attoCore
+          attoCore,
+          parsleyOld,
         )
   )
 

@@ -34,7 +34,7 @@ import scala.io.Source
 @State(Scope.Benchmark)
 @BenchmarkMode(Array(Mode.AverageTime))
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
-@Fork(3)
+@Fork(2)
 @Warmup(iterations = 5, time = 3)
 @Measurement(iterations = 10, time = 3)
 private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) {
@@ -77,9 +77,15 @@ private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean)
   // Stable instance to warm up
   val hotParsley = ParsleyJson.json
 
-//  @Benchmark
+  @Benchmark
   def parsleyParseHot(): Any =
     pickEither(hotParsley.parse(text).toEither)
+
+  val hotOldParsley = ParsleyJsonOld.json
+
+//  @Benchmark
+  def parsleyParseOld(): Any =
+    pickEither(org.http4s.parsley.runParserThreadSafe(hotOldParsley, text).toEither)
 
   private def pickEither(either: Either[String, JValue]): Any = 
     if (shouldSucceed) either.toOption.get else either.swap.toOption.get
