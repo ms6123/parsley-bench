@@ -71,8 +71,8 @@ private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean)
   }
 
   //  @Benchmark
-//  def parsleyParseCold(): Any =
-//    pickEither(ParsleyJson.json.parse(text).toEither)
+  def parsleyParseCold(): Any =
+    pickEither((~hotParsley).parse(text).toEither)
 
   // Stable instance to warm up
   val hotParsley = ParsleyJson.json
@@ -92,6 +92,7 @@ private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean)
 }
 
 class BarBench extends JmhBenchmarks("bar.json", true)
+class FooBench extends JmhBenchmarks("foo.json", true)
 class Qux2Bench extends JmhBenchmarks("qux2.json", true)
 class Bla25Bench extends JmhBenchmarks("bla25.json", true)
 class CountriesBench extends JmhBenchmarks("countries.geo.json", true)

@@ -62,8 +62,8 @@ private[lua] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) 
     pickEither(parboiled2.parse(text))
 //
 //  @Benchmark
-//  def parsleyParseCold(): JValue =
-//    ParsleyJson.json.parse(text).get
+  def parsleyParseCold(): Any =
+    pickEither(ParsleyLua.parseCold(text))
 //
 //  // Stable instance to warm up
 //  val hotParsley = ParsleyJson.json

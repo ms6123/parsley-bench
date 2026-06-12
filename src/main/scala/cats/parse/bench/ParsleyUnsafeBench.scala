@@ -6,10 +6,10 @@ import org.openjdk.jmh.annotations.*
 
 import java.util.concurrent.TimeUnit
 
-private val smallJsonBench = new CountriesBench()
-private val smallLuaBench = new LuaSimpleBench()
-private val bigJsonBench = new Ugh10kBench()
-private val bigLuaBench = new LuaWoWBench()
+private[bench] val smallJsonBench = new CountriesBench()
+private[bench] val smallLuaBench = new LuaSimpleBench()
+private[bench] val bigJsonBench = new Ugh10kBench()
+private[bench] val bigLuaBench = new LuaWoWBench()
 
 @State(Scope.Benchmark)
 @Warmup(iterations = 5, time = 3)

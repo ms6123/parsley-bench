@@ -2,9 +2,9 @@ package cats.parse.bench.lua
 
 val fileNames = List(
   "simple.lua",
-  "compile.lua",
-  "pickers.lua",
-  "prototypes.lua",
+//  "compile.lua",
+//  "pickers.lua",
+//  "prototypes.lua",
 )
 
 @main def testLuaParser(): Unit = {
@@ -21,7 +21,7 @@ val fileNames = List(
 
   while (true) {
     for (text <- texts) {
-      ParsleyLua.parse(text).toOption.get
+      ParsleyLua.parseCold(text).toOption.get
     }
   }
 }

@@ -355,4 +355,8 @@ object ParsleyLua {
   def parse(input: String): Either[String, Chunk] = {
     chunk.parse(input).toEither
   }
+
+  def parseCold(input: String): Either[String, Chunk] = {
+    (~chunk).parse(input).toEither
+  }
 }
