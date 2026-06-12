@@ -34,19 +34,12 @@ import scala.io.Source
 @State(Scope.Benchmark)
 @BenchmarkMode(Array(Mode.AverageTime))
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
-@Fork(2)
-@Warmup(iterations = 5, time = 3)
-@Measurement(iterations = 10, time = 3)
+@Fork(5)
+@Warmup(iterations = 5, time = 10)
+@Measurement(iterations = 5, time = 10)
 private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) {
   val text: String =
     Source.fromResource(name, getClass.getClassLoader).getLines().mkString("\n")
-
-  // @Benchmark too slow
-  def attoParse(): JValue = {
-    import _root_.atto.*
-    import Atto.*
-    JsonExample.jexpr.parseOnly(text).option.get
-  }
 
   @Benchmark
   def catsParseParse(): Any =
@@ -55,10 +48,6 @@ private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean)
   @Benchmark
   def fastparseParse(): Any =
     pickEither(_root_.fastparse.parse(text, JsonParse.jsonExpr(using _)).toEither)
-
-//  @Benchmark
-//  def jawnParse(): Any =
-//    pickEither(org.typelevel.jawn.ast.JParser.parseFromString(text).toEither)
 
   @Benchmark
   def parboiled2Parse(): Any = {
@@ -70,7 +59,7 @@ private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean)
     })
   }
 
-  //  @Benchmark
+  @Benchmark
   def parsleyParseCold(): Any =
     pickEither((~hotParsley).parse(text).toEither)
 
@@ -83,7 +72,17 @@ private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean)
 
   val hotOldParsley = ParsleyJsonOld.json
 
-//  @Benchmark
+  @Benchmark
+  @Fork(jvmArgsAppend = Array("-Dparsley.jit.unsafe=true"))
+  def parsleyParseUnsafe(): Any =
+    pickEither(hotParsley.parse(text).toEither)
+
+  @Benchmark
+  @Fork(jvmArgsAppend = Array("-Dparsley.jit.enabled=false"))
+  def parsleyInterpreter(): Any =
+    pickEither(hotParsley.parse(text).toEither)
+
+  @Benchmark
   def parsleyParseOld(): Any =
     pickEither(org.http4s.parsley.runParserThreadSafe(hotOldParsley, text).toEither)
 
@@ -91,11 +90,6 @@ private[json] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean)
     if (shouldSucceed) either.toOption.get else either.swap.toOption.get
 }
 
-class BarBench extends JmhBenchmarks("bar.json", true)
-class FooBench extends JmhBenchmarks("foo.json", true)
-class Qux2Bench extends JmhBenchmarks("qux2.json", true)
-class Bla25Bench extends JmhBenchmarks("bla25.json", true)
 class CountriesBench extends JmhBenchmarks("countries.geo.json", true)
 class Ugh10kBench extends JmhBenchmarks("ugh10k.json", true)
 class Ugh10kErrorBench extends JmhBenchmarks("ugh10k_error.json", false)
-//class StackOverflowBench extends JmhBenchmarks("stackoverflow.json")

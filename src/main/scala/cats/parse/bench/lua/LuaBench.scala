@@ -30,21 +30,14 @@ import scala.io.Source
 /* Based on https://github.com/typelevel/jawn/blob/v1.0.0/benchmark/src/main/scala/jawn/JmhBenchmarks.scala */
 @State(Scope.Benchmark)
 @BenchmarkMode(Array(Mode.AverageTime))
-@OutputTimeUnit(TimeUnit.MICROSECONDS)
-@Fork(2)
-@Warmup(iterations = 5, time = 3)
-@Measurement(iterations = 10, time = 3)
+@OutputTimeUnit(TimeUnit.MILLISECONDS)
+@Fork(5)
+@Warmup(iterations = 5, time = 10)
+@Measurement(iterations = 5, time = 10)
 private[lua] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) {
   val text: String =
     Source.fromResource(name, getClass.getClassLoader).getLines().mkString("\n")
-
-//  // @Benchmark too slow
-//  def attoParse(): JValue = {
-//    import _root_.atto.*
-//    import Atto.*
-//    JsonExample.jexpr.parseOnly(text).option.get
-//  }
-//
+  
   @Benchmark
   def catsParseParse(): Any =
     pickEither(cats.parse(text))
@@ -52,33 +45,33 @@ private[lua] abstract class JmhBenchmarks(name: String, shouldSucceed: Boolean) 
   @Benchmark
   def fastparseParse(): Any =
     pickEither(fastparse.parse(text))
-//
-//  @Benchmark
-//  def jawnParse(): JValue =
-//    org.typelevel.jawn.ast.JParser.parseFromString(text).get
-//
+
   @Benchmark
   def parboiled2Parse(): Any =
     pickEither(parboiled2.parse(text))
-//
-//  @Benchmark
+
+  @Benchmark
   def parsleyParseCold(): Any =
     pickEither(ParsleyLua.parseCold(text))
-//
-//  // Stable instance to warm up
-//  val hotParsley = ParsleyJson.json
-//
+
   @Benchmark
   def parsleyParseHot(): Any =
+    pickEither(ParsleyLua.parse(text))
+
+  @Benchmark
+  @Fork(jvmArgsAppend = Array("-Dparsley.jit.enabled=false"))
+  def parsleyParseInterpreter(): Any =
+    pickEither(ParsleyLua.parse(text))
+
+  @Benchmark
+  @Fork(jvmArgsAppend = Array("-Dparsley.jit.unsafe=true"))
+  def parsleyParseUnsafe(): Any =
     pickEither(ParsleyLua.parse(text))
 
   private def pickEither(either: Either[String, AST.Chunk]): Any =
     if (shouldSucceed) either.toOption.get else either.swap.toOption.get
 }
 
-class LuaLSBench extends JmhBenchmarks("compile.lua", true)
-class LuaNeoVimBench extends JmhBenchmarks("pickers.lua", true)
 class LuaSimpleBench extends JmhBenchmarks("simple.lua", true)
 class LuaWoWBench extends JmhBenchmarks("prototypes.lua", true)
 class LuaWoWErrorBench extends JmhBenchmarks("prototypes_error.lua", false)
-//class StackOverflowBench extends JmhBenchmarks("stackoverflow.json")

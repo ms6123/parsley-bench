@@ -9,9 +9,9 @@ import scala.util.Random
 @State(Scope.Benchmark)
 @BenchmarkMode(Array(Mode.AverageTime))
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
-@Fork(3)
-@Warmup(iterations = 5, time = 3)
-@Measurement(iterations = 10, time = 3)
+@Fork(5)
+@Warmup(iterations = 5, time = 10)
+@Measurement(iterations = 5, time = 10)
 class LessBadFlatMapBench {
   @Benchmark
   def catsParseParse(): Any =
