@@ -4,16 +4,17 @@ import _root_.bench.*
 
 import scala.collection.mutable
 
-private val benchmarks: Seq[() => Any] = Seq(
-  () => hotJson.parse(GeneratedInputsJson.input).toOption.get,
-  () => lua.ParsleyLua.parse(GeneratedInputsLua.input).toOption.get,
+private val benchmarks: Seq[(String, () => Any)] = Seq(
+  ("JSON Benchmark", () => hotJson.parse(GeneratedInputsJson.input).toOption.get),
+  ("Lua Benchmark", () => lua.ParsleyLua.parse(GeneratedInputsLua.input).toOption.get),
 )
 private val warmupIterations = 5
-private val measurementIterations = 10
-private val iterationTime = 3000L
+private val measurementIterations = 5
+private val iterationTime = 10000L
 
 @main def main(): Unit = {
-  for (benchmark <- benchmarks) {
+  for ((name, benchmark) <- benchmarks) {
+    println(s"\nRunning $name...")
     runWarmup(benchmark)
     val results = runMeasurement(benchmark)
     printResults(results)

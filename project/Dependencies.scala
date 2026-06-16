@@ -8,7 +8,7 @@ object Dependencies {
   lazy val munitScalacheck = Def.setting("org.scalameta" %%% "munit-scalacheck" % "1.2.0")
   lazy val fastParse = Def.setting("com.lihaoyi" %%% "fastparse" % "3.1.1")
 //  lazy val parsley = "org.http4s" %% "parsley" % "1.5.0-M3"
-  lazy val parsley = Def.setting("com.github.j-mie6" %%% "parsley" % "6.5.4-SNAPSHOT")
+  lazy val parsley = Def.setting("com.github.j-mie6" %%% "parsley" % "5.0.0-M19")
 //  lazy val parsleyCats = Def.setting("com.github.j-mie6" %%% "parsley-cats" % "1.5.0")
   lazy val jawnAst = Def.setting("org.typelevel" %% "jawn-ast" % "1.6.0")
   lazy val parboiled = Def.setting("org.parboiled" %%% "parboiled" % "2.5.1")
