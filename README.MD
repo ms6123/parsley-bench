@@ -15,3 +15,6 @@ LuaSimpleBench is the small Lua and LuaWoWBench is the large Lua.
 (which is why this repo is GPL).
 
 Results for Parsley JIT require you having https://github.com/ms6123/parsley published to maven local and the version adjusted in `project/Dependencies.scala` accordingly.
+
+
+Non JMH benchmarks are available in the `feature/other-platforms` branch, see its README for those.
